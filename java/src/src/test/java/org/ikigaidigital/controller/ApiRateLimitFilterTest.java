@@ -32,6 +32,34 @@ class ApiRateLimitFilterTest {
         assertThat(limitedResponse.getContentType()).startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
     }
 
+    @Test
+    void allowsRequestsWhenDisabled() throws Exception {
+        ApiRateLimitProperties properties = new ApiRateLimitProperties();
+        properties.setEnabled(false);
+        ApiRateLimitFilter filter = new ApiRateLimitFilter(properties, new ObjectMapper());
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(request(), response, new MockFilterChain());
+
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK.value());
+    }
+
+    @Test
+    void doesNotLimitNonApiPaths() throws Exception {
+        ApiRateLimitProperties properties = new ApiRateLimitProperties();
+        properties.setRequestsPerWindow(1);
+        ApiRateLimitFilter filter = new ApiRateLimitFilter(properties, new ObjectMapper());
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/swagger-ui/index.html");
+
+        MockHttpServletResponse firstResponse = new MockHttpServletResponse();
+        MockHttpServletResponse secondResponse = new MockHttpServletResponse();
+        filter.doFilter(request, firstResponse, new MockFilterChain());
+        filter.doFilter(request, secondResponse, new MockFilterChain());
+
+        assertThat(firstResponse.getStatus()).isEqualTo(HttpStatus.OK.value());
+        assertThat(secondResponse.getStatus()).isEqualTo(HttpStatus.OK.value());
+    }
+
     private MockHttpServletRequest request() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/time-deposits");
         request.setRemoteAddr("192.0.2.10");
