@@ -7,6 +7,8 @@ Java 17 multi-module Maven project for a time-deposit REST API and a Java integr
 ```text
 java/
 ├── pom.xml                 # Maven reactor and shared version management
+├── Dockerfile              # Multi-stage image build for the server
+├── .dockerignore           # Excludes local build output from the image context
 ├── api/                    # Shared request/response contract library
 │   └── src/main/java/      # DTOs consumed by controllers and REST clients
 ├── src/                    # Spring Boot application and business logic
@@ -24,12 +26,10 @@ Both `src` and `client` depend on `time-deposit-api`. That module owns request a
 From this directory:
 
 ```bash
-docker compose up -d postgres
-mvn -pl src -am install -DskipTests
-java -jar src/target/time-deposit-server-1.0-SNAPSHOT.jar
+docker compose up --build
 ```
 
-The API listens at `http://localhost:8080`. Swagger UI is at [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html), and the OpenAPI JSON is at [`/v3/api-docs`](http://localhost:8080/v3/api-docs).
+The API listens at `http://localhost:8080`. Swagger UI is at [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html), and the OpenAPI JSON is at [`/v3/api-docs`](http://localhost:8080/v3/api-docs). The management port is `8081`.
 
 ## API
 
@@ -41,6 +41,14 @@ The API listens at `http://localhost:8080`. Swagger UI is at [`/swagger-ui.html`
 GET defaults to page `0`, size `20`, with a maximum size of `100`. Results are sorted by ID. The POST accrues once per deposit per UTC month. The ledger makes repeats in the same month safe.
 
 The default rate limit is 60 requests per minute per remote IP. Rate-limited calls return `429` and a `Retry-After` header. Configure `API_RATE_LIMIT_REQUESTS`, `API_RATE_LIMIT_WINDOW` (ISO-8601 duration, default `PT1M`) and `API_RATE_LIMIT_ENABLED`. Limits are held in memory per instance; use a gateway or distributed store for a multi-instance deployment.
+
+## Production monitoring and deployment
+
+The application writes one JSON log event per line to standard output. Forward container output to the platform log collector; keep credentials and sensitive customer data out of log fields. The application uses UTC timestamps and includes its application name in each event.
+
+Spring Boot Actuator exposes health/readiness/liveness, metrics, and Prometheus scrape endpoints on the separate management port (default `8081`): `/actuator/health/readiness`, `/actuator/health/liveness`, `/actuator/metrics`, and `/actuator/prometheus`. Keep this port on a private monitoring network; Prometheus should scrape each running instance.
+
+For multiple instances, use a load balancer or orchestrator with health checks and point every instance at the same PostgreSQL database. The monthly update is protected by PostgreSQL row locks and a unique accrual ledger. The Caffeine query cache and IP rate limiter are currently local to each process: use a shared cache with cross-instance invalidation (or disable query caching), and enforce a global rate limit at an API gateway or with a distributed limiter. Size each instance's connection pool so the sum stays within PostgreSQL's connection budget. In production, supply database credentials through a secret manager and run schema migrations as a controlled deployment step.
 
 ## Java client
 

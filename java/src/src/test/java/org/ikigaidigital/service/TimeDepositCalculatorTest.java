@@ -6,21 +6,30 @@ import java.util.stream.Stream;
 
 import org.ikigaidigital.model.PlanType;
 import org.ikigaidigital.model.TimeDeposit;
-import org.ikigaidigital.service.interest.BasicInterestPolicy;
-import org.ikigaidigital.service.interest.PremiumInterestPolicy;
-import org.ikigaidigital.service.interest.StudentInterestPolicy;
+import org.ikigaidigital.service.interest.InterestPolicy;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@SpringJUnitConfig(TimeDepositCalculatorTest.InterestPoliciesTestConfiguration.class)
 class TimeDepositCalculatorTest {
-    private final TimeDepositCalculator calculator = new TimeDepositCalculator(List.of(
-        new BasicInterestPolicy(), new StudentInterestPolicy(), new PremiumInterestPolicy()
-    ));
+    @Autowired
+    private TimeDepositCalculator calculator;
+
+    @Configuration(proxyBeanMethods = false)
+    @ComponentScan(basePackageClasses = InterestPolicy.class)
+    @Import(TimeDepositCalculator.class)
+    static class InterestPoliciesTestConfiguration { }
 
     static Stream<Arguments> ineligiblePlanBoundaries() {
         return Stream.of(
