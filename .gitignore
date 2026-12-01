@@ -8,3 +8,9 @@ __pycache__/
 .idea/
 package-lock.json
 .vscode/
+.mvn
+
+# Local environment files can contain secrets. Commit only the example template.
+.env
+.env.*
+!.env.example
