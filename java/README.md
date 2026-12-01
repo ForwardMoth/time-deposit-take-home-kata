@@ -75,7 +75,7 @@ Kubernetes manifests and Helm charts are intentionally not included: they would 
 
 ## AI-assisted development
 
-This solution was developed and reviewed with OpenAI Codex Desktop. The repeatable review instructions, tool setup, and summary of AI-assisted work are in [`AI_WORKFLOW.md`](AI_WORKFLOW.md). AI output is treated as a draft: review each code and test change against the assignment requirements and run the Maven checks before submission.
+The developer first plans and discusses the task, then decomposes it into prioritized tasks with acceptance criteria. Tasks are run in bounded steps; the developer manually reviews the code and tests, adds personal corrections, and iteratively improves the solution. [`AI_WORKFLOW.md`](AI_WORKFLOW.md) documents the tools and reusable prompts for planning, task execution, and review. AI output remains a draft until the developer accepts it.
 
 ## Java client
 
