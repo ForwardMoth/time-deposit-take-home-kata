@@ -8,7 +8,8 @@ Java 17 multi-module Maven project for a time-deposit REST API and a Java integr
 java/
 ├── pom.xml                 # Maven reactor and shared version management
 ├── Dockerfile              # Layered image build for the server
-├── .dockerignore           # Excludes local build output from the image context
+├── .dockerignore           # Excludes local build output and .env files
+├── .env.example            # Local Compose settings template (no real secrets)
 ├── api/                    # Shared request/response contract library
 │   └── src/main/java/      # DTOs consumed by controllers and REST clients
 ├── src/                    # Spring Boot application and business logic
@@ -26,10 +27,14 @@ Both `src` and `client` depend on `time-deposit-api`. That module owns request a
 From this directory:
 
 ```bash
+cp .env.example .env
+# Edit .env and replace POSTGRES_PASSWORD with a local-only password.
 docker compose up --build
 ```
 
-The API listens at `http://localhost:8080`. Swagger UI is at [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html), and the OpenAPI JSON is at [`/v3/api-docs`](http://localhost:8080/v3/api-docs). The management port is `8081`; Compose checks its readiness endpoint. If PostgreSQL port `5432` is already in use, set `POSTGRES_HOST_PORT=5433` before starting Compose.
+The API listens at `http://localhost:8080`. Swagger UI is at [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html), and the OpenAPI JSON is at [`/v3/api-docs`](http://localhost:8080/v3/api-docs). The management port is `8081`; Compose checks its readiness endpoint. If PostgreSQL port `5432` is already in use, change `POSTGRES_HOST_PORT` in `.env` to `5433`.
+
+`.env` is ignored by Git and is for local Compose runs only. `.env.example` lists the supported variables and contains a placeholder password; copy it to `.env` and set your own local value. Do not commit `.env`, put real secrets in `.env.example`, or bake secrets into the Docker image. For deployed environments, inject database credentials from the platform's secret manager. When running the application outside Compose, provide `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` through the process environment.
 
 ## API
 
@@ -40,7 +45,7 @@ The API listens at `http://localhost:8080`. Swagger UI is at [`/swagger-ui.html`
 
 GET defaults to page `0`, size `20`, with a maximum size of `100`. Results are sorted by ID. The POST accrues once per deposit per UTC month. The ledger makes repeats in the same month safe.
 
-The default rate limit is 60 requests per minute per remote IP. Rate-limited calls return `429` and a `Retry-After` header. Configure `API_RATE_LIMIT_REQUESTS`, `API_RATE_LIMIT_WINDOW` (ISO-8601 duration, default `PT1M`) and `API_RATE_LIMIT_ENABLED`. Limits are held in memory per instance; use a gateway or distributed store for a multi-instance deployment.
+The default rate limit is 60 requests per minute per remote IP. Rate-limited calls return `429` and a `Retry-After` header. Configure `API_RATE_LIMIT_REQUESTS`, `API_RATE_LIMIT_WINDOW` (ISO-8601 duration, default `PT1M`) and `API_RATE_LIMIT_ENABLED` in `.env` for Compose runs. Limits are held in memory per instance; use a gateway or distributed store for a multi-instance deployment.
 
 ## Production monitoring and deployment
 
@@ -48,7 +53,19 @@ The application writes one JSON log event per line to standard output. Forward c
 
 Spring Boot Actuator exposes health/readiness/liveness, metrics, and Prometheus scrape endpoints on the separate management port (default `8081`): `/actuator/health/readiness`, `/actuator/health/liveness`, `/actuator/metrics`, and `/actuator/prometheus`. Keep this port on a private monitoring network; Prometheus should scrape each running instance.
 
-For multiple instances, use a load balancer or orchestrator with health checks and point every instance at the same PostgreSQL database. The monthly update is protected by PostgreSQL row locks and a unique accrual ledger. The Caffeine query cache and IP rate limiter are currently local to each process: use a shared cache with cross-instance invalidation (or disable query caching), and enforce a global rate limit at an API gateway or with a distributed limiter. Size each instance's connection pool so the sum stays within PostgreSQL's connection budget. In production, supply database credentials through a secret manager and run schema migrations as a controlled deployment step.
+### Horizontal scaling (design notes)
+
+Horizontal scaling is a deployment option, not part of this take-home implementation. The API can run as multiple stateless replicas behind a load balancer, with every replica using the same PostgreSQL database. Health/readiness endpoints are available for an orchestrator, and monthly accruals use database row locks plus a unique accrual ledger to prevent duplicate processing across replicas.
+
+Before increasing the replica count in production, address these shared-state and capacity concerns:
+
+- The Caffeine query cache is local to each process. Use a shared cache with invalidation, or disable this cache when replicas can return stale or inconsistent pages.
+- The IP rate limiter is local to each process, so the effective limit grows with replica count. Enforce a global limit at an API gateway or use a distributed limiter.
+- Set each replica's connection pool so the combined connections fit the PostgreSQL budget; monitor database load and tune replica count accordingly.
+- Inject credentials from a secret manager, and run schema migrations as a controlled deployment step so multiple replicas do not race to migrate.
+- Configure the orchestrator's readiness/liveness probes against the existing Actuator endpoints and scrape metrics from each replica.
+
+Kubernetes manifests and Helm charts are intentionally not included: they would add deployment machinery without improving the core exercise. They become useful when the service needs repeatable releases across multiple environments or is deployed alongside other services.
 
 ## Java client
 

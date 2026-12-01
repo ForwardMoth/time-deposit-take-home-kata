@@ -2,9 +2,12 @@ services:
   app:
     build: .
     environment:
-      DB_URL: jdbc:postgresql://postgres:5432/time_deposit
-      DB_USERNAME: postgres
-      DB_PASSWORD: postgres
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-time_deposit}
+      DB_USERNAME: ${POSTGRES_USER:-time_deposit}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in java/.env}
+      API_RATE_LIMIT_ENABLED: ${API_RATE_LIMIT_ENABLED:-true}
+      API_RATE_LIMIT_REQUESTS: ${API_RATE_LIMIT_REQUESTS:-60}
+      API_RATE_LIMIT_WINDOW: ${API_RATE_LIMIT_WINDOW:-PT1M}
     depends_on:
       postgres:
         condition: service_healthy
@@ -21,9 +24,9 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: time_deposit
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-time_deposit}
+      POSTGRES_USER: ${POSTGRES_USER:-time_deposit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in java/.env}
     ports:
       - "${POSTGRES_HOST_PORT:-5432}:5432"
     healthcheck:
