@@ -17,10 +17,13 @@ java/
 │   ├── src/main/resources/ # Application config and Flyway migrations
 │   └── src/test/java/      # Unit and HTTP integration tests
 └── client/                 # Standalone Java REST integration library
-    └── src/main/java/      # RestClient wrapper using shared API contract DTOs
+    ├── src/main/java/      # RestClient wrapper using shared API contract DTOs
+    └── src/test/java/      # HTTP contract tests using a mock server
 ```
 
 Both `src` and `client` depend on `time-deposit-api`. That module owns request and response DTOs; controllers use these types for their contracts, and the REST client uses the same types in its public methods. `InterestPolicy` defines the calculation contract, and each plan has its own Spring component. To introduce a plan, add its identifier to `PlanType` and implement `InterestPolicy` with that plan's calculation; Spring injects the available policies into `TimeDepositCalculator`.
+
+The plan percentages are interpreted as nominal annual rates and divided by 12 for a monthly accrual. Each accrual is rounded to two decimal places using `HALF_UP`. The eligibility boundaries are inclusive: basic and student deposits start earning after day 30, student deposits stop earning after day 365, and premium deposits start earning after day 45.
 
 ## Run locally
 
@@ -53,6 +56,8 @@ The application writes one JSON log event per line to standard output. Forward c
 
 Spring Boot Actuator exposes health/readiness/liveness, metrics, and Prometheus scrape endpoints on the separate management port (default `8081`): `/actuator/health/readiness`, `/actuator/health/liveness`, `/actuator/metrics`, and `/actuator/prometheus`. Keep this port on a private monitoring network; Prometheus should scrape each running instance.
 
+Authentication and authorization are not implemented because the take-home contract does not require them. Before production use, protect the balance-update operation and deposit data with the service's identity and access-control model, terminate TLS at a trusted edge, and keep the management port private.
+
 ### Horizontal scaling (design notes)
 
 Horizontal scaling is a deployment option, not part of this take-home implementation. The API can run as multiple stateless replicas behind a load balancer, with every replica using the same PostgreSQL database. Health/readiness endpoints are available for an orchestrator, and monthly accruals use database row locks plus a unique accrual ledger to prevent duplicate processing across replicas.
@@ -61,11 +66,16 @@ Before increasing the replica count in production, address these shared-state an
 
 - The Caffeine query cache is local to each process. Use a shared cache with invalidation, or disable this cache when replicas can return stale or inconsistent pages.
 - The IP rate limiter is local to each process, so the effective limit grows with replica count. Enforce a global limit at an API gateway or use a distributed limiter.
+- The limiter keys on the servlet remote address. Behind a reverse proxy, configure client-address forwarding only for trusted proxies or enforce the limit at the gateway; do not trust arbitrary `X-Forwarded-For` values.
 - Set each replica's connection pool so the combined connections fit the PostgreSQL budget; monitor database load and tune replica count accordingly.
 - Inject credentials from a secret manager, and run schema migrations as a controlled deployment step so multiple replicas do not race to migrate.
 - Configure the orchestrator's readiness/liveness probes against the existing Actuator endpoints and scrape metrics from each replica.
 
 Kubernetes manifests and Helm charts are intentionally not included: they would add deployment machinery without improving the core exercise. They become useful when the service needs repeatable releases across multiple environments or is deployed alongside other services.
+
+## AI-assisted development
+
+This solution was developed and reviewed with OpenAI Codex Desktop. The repeatable review instructions, tool setup, and summary of AI-assisted work are in [`AI_WORKFLOW.md`](AI_WORKFLOW.md). AI output is treated as a draft: review each code and test change against the assignment requirements and run the Maven checks before submission.
 
 ## Java client
 
@@ -83,4 +93,4 @@ Consumer dependency coordinates and usage are in [`client/README.md`](client/REA
 mvn verify
 ```
 
-The `src` module uses parameterized tests for plan eligibility boundaries and rate calculations, plus Testcontainers integration tests for HTTP endpoints. Add boundary cases for a new policy to the parameterized test data sources. JaCoCo enforces 75% line coverage and writes its report to `src/target/site/jacoco/index.html`.
+The `src` module uses parameterized tests for plan eligibility boundaries and rate calculations, plus Testcontainers integration tests for HTTP endpoints. The `client` module verifies its GET and POST HTTP contracts with a mock server. Add boundary cases for a new policy to the parameterized test data sources. JaCoCo enforces 75% line coverage for the server module and writes its report to `src/target/site/jacoco/index.html`.

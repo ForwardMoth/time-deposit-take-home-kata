@@ -30,6 +30,7 @@ public class DepositQueryAdapter implements TimeDepositQueryPort {
     public Page<TimeDepositView> findPage(Pageable pageable) {
         Page<DepositEntity> page = deposits.findAll(pageable);
         List<Integer> ids = page.getContent().stream().map(DepositEntity::getId).toList();
+        // Fetch withdrawals for this page in one query instead of triggering one lazy query per deposit.
         Map<Integer, List<WithdrawalEntity>> withdrawalsByDeposit = withdrawals
             .findByTimeDeposit_IdIn(ids).stream()
             .collect(Collectors.groupingBy(withdrawal -> withdrawal.getTimeDeposit().getId()));

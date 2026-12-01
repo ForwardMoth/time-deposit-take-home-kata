@@ -13,13 +13,14 @@ import org.ikigaidigital.model.TimeDeposit;
 import org.ikigaidigital.service.interest.InterestPolicy;
 import org.springframework.stereotype.Service;
 
-/** Applies the calculation supplied by the policy registered for each deposit plan. */
+/** Applies each deposit plan's registered policy and rounds accrued interest to currency precision. */
 @Service
 public class TimeDepositCalculator {
     private static final int CURRENCY_SCALE = 2;
 
     private final Map<PlanType, InterestPolicy> interestPolicies;
 
+    /** Builds a plan lookup once from the policy beans discovered by Spring. */
     public TimeDepositCalculator(List<InterestPolicy> interestPolicies) {
         this.interestPolicies = interestPolicies.stream()
             .collect(Collectors.toUnmodifiableMap(InterestPolicy::planType, Function.identity()));
@@ -30,6 +31,7 @@ public class TimeDepositCalculator {
     }
 
     private void applyMonthlyInterest(TimeDeposit deposit) {
+        // Round the accrual before adding it so the updated balance keeps the database's two-decimal precision.
         BigDecimal interest = interestPolicyFor(deposit.getPlanType()).calculateInterest(deposit)
             .setScale(CURRENCY_SCALE, RoundingMode.HALF_UP);
         deposit.setBalance(deposit.getBalance().add(interest));

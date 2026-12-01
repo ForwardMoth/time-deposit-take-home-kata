@@ -33,9 +33,12 @@ class TimeDepositCalculatorTest {
 
     static Stream<Arguments> ineligiblePlanBoundaries() {
         return Stream.of(
+            Arguments.of(PlanType.BASIC, 29),
             Arguments.of(PlanType.BASIC, 30),
+            Arguments.of(PlanType.STUDENT, 29),
             Arguments.of(PlanType.STUDENT, 30),
             Arguments.of(PlanType.STUDENT, 366),
+            Arguments.of(PlanType.PREMIUM, 44),
             Arguments.of(PlanType.PREMIUM, 45)
         );
     }
@@ -44,6 +47,7 @@ class TimeDepositCalculatorTest {
         return Stream.of(
             Arguments.of(PlanType.BASIC, 31, "1201.00"),
             Arguments.of(PlanType.STUDENT, 31, "1203.00"),
+            Arguments.of(PlanType.STUDENT, 364, "1203.00"),
             Arguments.of(PlanType.STUDENT, 365, "1203.00"),
             Arguments.of(PlanType.PREMIUM, 46, "1205.00")
         );

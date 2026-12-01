@@ -50,6 +50,26 @@ class TimeDepositQueryControllerIntegrationTest extends AbstractTimeDepositApiIn
     }
 
     @Test
+    @Sql(scripts = {"/sql/cleanup.sql", "/sql/paginated_deposits.sql"})
+    @Sql(scripts = "/sql/cleanup.sql", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    void returnsOrderedPagesWithAccurateMetadata() {
+        var firstPage = http.getForEntity("/api/time-deposits?page=0&size=2", JsonNode.class);
+        var secondPage = http.getForEntity("/api/time-deposits?page=1&size=2", JsonNode.class);
+
+        assertThat(firstPage.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(secondPage.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(firstPage.getBody()).isNotNull();
+        assertThat(firstPage.getBody().get("content").size()).isEqualTo(2);
+        assertThat(firstPage.getBody().get("content").get(0).get("id").asInt()).isEqualTo(1);
+        assertThat(firstPage.getBody().get("content").get(1).get("id").asInt()).isEqualTo(2);
+        assertThat(firstPage.getBody().get("totalElements").asInt()).isEqualTo(3);
+        assertThat(firstPage.getBody().get("totalPages").asInt()).isEqualTo(2);
+        assertThat(secondPage.getBody()).isNotNull();
+        assertThat(secondPage.getBody().get("page").asInt()).isEqualTo(1);
+        assertThat(secondPage.getBody().get("content").get(0).get("id").asInt()).isEqualTo(3);
+    }
+
+    @Test
     @Sql(scripts = "/sql/cleanup.sql")
     @Sql(scripts = "/sql/cleanup.sql", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void rejectsInvalidPaginationParametersAsProblemDetails() {
