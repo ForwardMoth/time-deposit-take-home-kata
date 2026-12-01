@@ -7,7 +7,7 @@ Java 17 multi-module Maven project for a time-deposit REST API and a Java integr
 ```text
 java/
 ├── pom.xml                 # Maven reactor and shared version management
-├── Dockerfile              # Multi-stage image build for the server
+├── Dockerfile              # Layered image build for the server
 ├── .dockerignore           # Excludes local build output from the image context
 ├── api/                    # Shared request/response contract library
 │   └── src/main/java/      # DTOs consumed by controllers and REST clients
@@ -29,7 +29,7 @@ From this directory:
 docker compose up --build
 ```
 
-The API listens at `http://localhost:8080`. Swagger UI is at [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html), and the OpenAPI JSON is at [`/v3/api-docs`](http://localhost:8080/v3/api-docs). The management port is `8081`.
+The API listens at `http://localhost:8080`. Swagger UI is at [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html), and the OpenAPI JSON is at [`/v3/api-docs`](http://localhost:8080/v3/api-docs). The management port is `8081`; Compose checks its readiness endpoint. If PostgreSQL port `5432` is already in use, set `POSTGRES_HOST_PORT=5433` before starting Compose.
 
 ## API
 
