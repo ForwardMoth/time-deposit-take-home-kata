@@ -1,0 +1,19 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/time_deposit}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+api:
+  rate-limit:
+    enabled: ${API_RATE_LIMIT_ENABLED:true}
+    requests-per-window: ${API_RATE_LIMIT_REQUESTS:60}
+    window: ${API_RATE_LIMIT_WINDOW:PT1M}
